@@ -225,3 +225,25 @@ __marimo__/
 # Model weights
 *.pt
 backend/models/
+*.onnx
+# YOLO output (saved predictions, training runs)
+runs/
+
+# Secrets (commit a .env.example with blank values instead)
+.env.*
+!.env.example
+# WiFi password, tokens, etc. for the ESP32
+firmware/**/secrets.h
+
+# PlatformIO
+.pio/
+firmware/.vscode/
+# The Python rules above ignore every lib/ folder; keep the firmware's own
+!firmware/lib/
+
+# Frontend
+node_modules/
+
+# OS files
+.DS_Store
+Thumbs.db
