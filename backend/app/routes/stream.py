@@ -1,3 +1,5 @@
+import asyncio
+from app.detection import detect
 import cv2
 import numpy as np
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
@@ -22,6 +24,7 @@ async def camera_ws(websocket: WebSocket):
             if frame is None:
                 continue
             
+            frame = await asyncio.to_thread(detect, frame)
             ok, encoded = cv2.imencode(".jpg", frame)
             if ok:
                 await websocket.send_bytes(encoded.tobytes())
