@@ -1,4 +1,5 @@
 import asyncio
+from app.config import Settings
 from app.detection import detect
 import cv2
 import numpy as np
@@ -11,6 +12,10 @@ router = APIRouter(prefix="/stream", tags=["Stream"])
 async def stream_health():
     return {"status": "ready"}
 
+@router.get("/config")
+async def stream_config():
+    return {"smoothness": Settings().smooth_playback}
+
 @router.websocket("/ws")
 async def camera_ws(websocket: WebSocket):
     await websocket.accept()
@@ -22,12 +27,15 @@ async def camera_ws(websocket: WebSocket):
             frame = cv2.imdecode(np_arr, cv2.IMREAD_COLOR)
             
             if frame is None:
+                await websocket.send_json({"detections": []})
                 continue
             
-            frame = await asyncio.to_thread(detect, frame)
-            ok, encoded = cv2.imencode(".jpg", frame)
-            if ok:
-                await websocket.send_bytes(encoded.tobytes())
+            detections = await asyncio.to_thread(detect, frame)
+            await websocket.send_json({"detections": detections})
+            
+            # ok, encoded = cv2.imencode(".jpg", frame)
+            # if ok:
+            #     await websocket.send_bytes(encoded.tobytes())
     
     except WebSocketDisconnect:
         print("Camera client disconnected")

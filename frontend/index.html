@@ -14,19 +14,14 @@
         <button id="stop-btn" disabled>Stop Camera</button>
     </div>
 
-    <div class="streams">
-        <div class="stream">
-            <h3>Webcam</h3>
-            <video id="webcam" width="640" height="480" autoplay playsinline></video>
-        </div>
-
-        <div class="stream">
-            <h3>Processed Stream</h3>
-            <img width="640" height="480" src="" alt="Processed stream" id="output-feed">
-        </div>
+    <div class="viewer">
+        <video id="webcam" width="640" height="480" autoplay playsinline></video>
+        <canvas id="overlay" width="640" height="480"></canvas>
     </div>
 
+
     <canvas id="capture-canvas" width="640" height="480" hidden></canvas>
+    <script src="./tracks.js"></script>
     <script src="./script.js"></script>
 </body>
 
