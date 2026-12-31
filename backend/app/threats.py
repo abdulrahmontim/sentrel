@@ -17,7 +17,8 @@ class ThreatDetector:
         labels = {detection["label"] for detection in detections}
         for group, names in WATCHED_GROUPS.items():
             if labels.intersection(names):
-                if group not in self.first_seen:
+                last_seen = self.last_seen.get(group)
+                if last_seen is None or now - last_seen > self.forget_after_secs:
                     self.first_seen[group] = now
                 self.last_seen[group] = now
 

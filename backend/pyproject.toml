@@ -31,3 +31,10 @@ dev = [
     "pytest-asyncio>=1.5.0",
     "ruff>=0.17.8",
 ]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+markers = ["slow: loads the real YOLO model (run with: pytest -m slow)"]
+addopts = "-m 'not slow'"
+asyncio_default_fixture_loop_scope = "function"
