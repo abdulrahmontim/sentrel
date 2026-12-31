@@ -1,10 +1,16 @@
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 import asyncio
-from app.config import Settings
-from app.detection import detect
 import cv2
 import numpy as np
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+import time
+from  datetime import datetime
 
+from app.config import Settings
+from app.detection import detect
+from app.threats import ThreatDetector
+from app.alerts import AlertManager
+
+alerts = AlertManager()
 
 router = APIRouter(prefix="/stream", tags=["Stream"])
 
@@ -20,6 +26,7 @@ async def stream_config():
 async def camera_ws(websocket: WebSocket):
     await websocket.accept()
     try:
+        threats = ThreatDetector()
         while True:
             jpeg_bytes = await websocket.receive_bytes()
             
@@ -31,11 +38,13 @@ async def camera_ws(websocket: WebSocket):
                 continue
             
             detections = await asyncio.to_thread(detect, frame)
-            await websocket.send_json({"detections": detections})
             
-            # ok, encoded = cv2.imencode(".jpg", frame)
-            # if ok:
-            #     await websocket.send_bytes(encoded.tobytes())
+            now = time.monotonic()
+            date_now = datetime.now()
+            for label in threats.update(detections, now):
+                alerts.trigger(label, f"{label.capitalize()} detected at {date_now.strftime('%Y-%m-%d %H:%M:%S')}", now)
+            
+            await websocket.send_json({"detections": detections})
     
     except WebSocketDisconnect:
         print("Camera client disconnected")
