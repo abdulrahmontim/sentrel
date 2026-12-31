@@ -1,4 +1,5 @@
 import asyncio
+from app.config import Settings
 from app.detection import detect
 import cv2
 import numpy as np
@@ -10,6 +11,10 @@ router = APIRouter(prefix="/stream", tags=["Stream"])
 @router.get("/health")
 async def stream_health():
     return {"status": "ready"}
+
+@router.get("/config")
+async def stream_config():
+    return {"smoothness": Settings().smooth_playback}
 
 @router.websocket("/ws")
 async def camera_ws(websocket: WebSocket):

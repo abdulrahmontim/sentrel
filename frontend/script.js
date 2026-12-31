@@ -1,4 +1,5 @@
 const WS_URL = "ws://localhost:8000/stream/ws";
+const CONFIG_URL = "http://localhost:8000/stream/config";
 const MAX_FPS = 30;
 
 // The video plays slightly late, so results are back before a picture is shown.
@@ -17,14 +18,14 @@ let ws = null;
 let stream = null;
 let timer = null;
 let lastSentAt = 0;
-let lastSentTime = 0; // when the last sent picture was taken
+let lastSentTime = 0;
+let smoothness = 1; // 0 to 1, set by SMOOTH_PLAYBACK in backend/.env
 let captureId = null;
 let playId = null;
-let frames = []; // recent webcam pictures, oldest first: { time, canvas }
+let frames = [];
 let spareCanvases = [];
 let delay = MIN_DELAY_MS;
-let shownTime = 0; // when the picture on screen was taken
-
+let shownTime = 0;
 
 const LABEL_COLORS = { person: "#22d3ee" };
 const OTHER_COLORS = ["#a78bfa", "#fbbf24", "#34d399", "#fb7185", "#60a5fa"];
@@ -38,7 +39,6 @@ function colorFor(label) {
 }
 
 function clearOverlay() {
-    // Match the overlay to its size on screen so lines and text stay sharp.
     const scale = (overlay.clientWidth * window.devicePixelRatio) / canvas.width;
     const width = Math.round(canvas.width * scale);
     const height = Math.round(canvas.height * scale);
@@ -64,12 +64,11 @@ function drawResult(picture, detections) {
 
         overlayCtx.beginPath();
         overlayCtx.roundRect(x1, y1, x2 - x1, y2 - y1, 8);
-        overlayCtx.fillStyle = color + "1f"; // same colour, mostly see-through
+        overlayCtx.fillStyle = color + "1f";
         overlayCtx.fill();
         overlayCtx.strokeStyle = color;
         overlayCtx.stroke();
 
-        // Put the tag above the box, or inside it when there is no room.
         const text = `${label} ${Math.round(confidence * 100)}%`;
         const tagWidth = overlayCtx.measureText(text).width + 14;
         const tagX = Math.max(0, Math.min(x1, canvas.width - tagWidth));
@@ -84,17 +83,18 @@ function drawResult(picture, detections) {
     }
 }
 
-// Save every new webcam picture with the time it was taken.
 function captureFrame() {
     const picture = spareCanvases.pop() ?? document.createElement("canvas");
     picture.width = canvas.width;
     picture.height = canvas.height;
     picture.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
     frames.push({ time: performance.now(), canvas: picture });
+    if (smoothness === 0 && frames.length > 1) {
+        spareCanvases.push(frames.shift().canvas); // only the newest is needed
+    }
     captureId = video.requestVideoFrameCallback(captureFrame);
 }
 
-// Show the picture from `delay` ms ago, with the boxes for that same moment.
 function playFrame() {
     const playTime = performance.now() - delay;
     while (frames.length > 1 && frames[1].time <= playTime) {
@@ -108,10 +108,9 @@ function playFrame() {
     playId = requestAnimationFrame(playFrame);
 }
 
-// Three round trips leave room to fill in one picture that YOLO missed.
 function updateDelay(roundTrip) {
     const target = Math.min(MAX_DELAY_MS, Math.max(MIN_DELAY_MS, roundTrip * 3));
-    delay += (target - delay) * 0.1;
+    delay += (target * smoothness - delay) * 0.1;
 }
 
 function sendFrame() {
@@ -136,6 +135,19 @@ function sendFrame() {
     }, "image/jpeg", 0.8);
 }
 
+async function loadConfig() {
+    try {
+        const response = await fetch(CONFIG_URL);
+        if (!response.ok) {
+            throw new Error(`the server answered ${response.status}`);
+        }
+        smoothness = (await response.json()).smoothness;
+    } catch (err) {
+        console.warn(`Could not load the settings, using smooth playback: ${err}`);
+        smoothness = 1;
+    }
+}
+
 async function startStreaming() {
     startBtn.disabled = true;
 
@@ -151,20 +163,28 @@ async function startStreaming() {
         return;
     }
 
+    await loadConfig();
+
     video.srcObject = stream;
     frames = [];
-    delay = MIN_DELAY_MS;
+    delay = MIN_DELAY_MS * smoothness;
     resetTracks();
     captureId = video.requestVideoFrameCallback(captureFrame);
-    playId = requestAnimationFrame(playFrame);
+    if (smoothness > 0) {
+        playId = requestAnimationFrame(playFrame);
+    }
 
     ws = new WebSocket(WS_URL);
     ws.onopen = sendFrame;
     ws.onmessage = (event) => {
-        addDetections(lastSentTime, JSON.parse(event.data).detections);
-        updateDelay(performance.now() - lastSentAt);
+        const { detections } = JSON.parse(event.data);
+        if (smoothness > 0) {
+            addDetections(lastSentTime, detections);
+            updateDelay(performance.now() - lastSentAt);
+        } else {
+            drawResult(canvas, detections);
+        }
 
-        // Send the next picture straight away, but never faster than MAX_FPS.
         const elapsed = performance.now() - lastSentAt;
         timer = setTimeout(sendFrame, Math.max(0, 1000 / MAX_FPS - elapsed));
     };
