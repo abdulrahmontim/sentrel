@@ -19,7 +19,7 @@ let stream = null;
 let timer = null;
 let lastSentAt = 0;
 let lastSentTime = 0;
-let smoothness = 1; // 0 to 1, set by SMOOTH_PLAYBACK in backend/.env
+let smoothness = 1;
 let captureId = null;
 let playId = null;
 let frames = [];
@@ -148,6 +148,18 @@ async function loadConfig() {
     }
 }
 
+function showAlert({ message, image }) {
+    const text = document.createElement("p");
+    text.textContent = message;
+
+    const picture = document.createElement("img");
+    picture.src = `http://localhost:8000${image}`;
+    picture.width = 240;
+    picture.height = 180;
+
+    document.getElementById("alerts").prepend(text, picture);
+}
+
 async function startStreaming() {
     startBtn.disabled = true;
 
@@ -177,7 +189,9 @@ async function startStreaming() {
     ws = new WebSocket(WS_URL);
     ws.onopen = sendFrame;
     ws.onmessage = (event) => {
-        const { detections } = JSON.parse(event.data);
+        const { detections, alerts = [] } = JSON.parse(event.data);
+        alerts.forEach(showAlert);
+
         if (smoothness > 0) {
             addDetections(lastSentTime, detections);
             updateDelay(performance.now() - lastSentAt);

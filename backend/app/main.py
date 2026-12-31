@@ -1,6 +1,8 @@
 from fastapi import FastAPI
 from app.routes import stream
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from app.alerts import SNAPSHOT_DIR
 
 app = FastAPI(title="Sentrel Backend")
 
@@ -13,3 +15,5 @@ app.add_middleware(
 )
 
 app.include_router(stream.router)
+
+app.mount("/snapshots", StaticFiles(directory=SNAPSHOT_DIR), name="snapshots")

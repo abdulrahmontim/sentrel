@@ -12,7 +12,7 @@ model = YOLO(MODEL_PATH)
 def detect(frame: np.ndarray):
     results = cast(
         list[Results],
-        model.predict(frame, conf=0.3, imgsz=320, verbose=False)
+        model.predict(frame, conf=0.4, imgsz=320, verbose=False)
         )
     # return results[0].plot()
     boxes = results[0].boxes
