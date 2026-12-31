@@ -1,18 +1,21 @@
-.streams {
-    display: flex;
-    gap: 16px;
-    max-width: 1300px;
+
+
+.viewer {
+    position: relative;
+    max-width: 960px;
 }
 
-.stream {
-    flex: 1;
-    min-width: 0;
-}
-
-.stream video,
-.stream img {
+.viewer video {
+    display: block;
     width: 100%;
     height: auto;
     aspect-ratio: 4 / 3;
     background: #111;
+}
+
+.viewer canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
 }

@@ -22,12 +22,15 @@ async def camera_ws(websocket: WebSocket):
             frame = cv2.imdecode(np_arr, cv2.IMREAD_COLOR)
             
             if frame is None:
+                await websocket.send_json({"detections": []})
                 continue
             
-            frame = await asyncio.to_thread(detect, frame)
-            ok, encoded = cv2.imencode(".jpg", frame)
-            if ok:
-                await websocket.send_bytes(encoded.tobytes())
+            detections = await asyncio.to_thread(detect, frame)
+            await websocket.send_json({"detections": detections})
+            
+            # ok, encoded = cv2.imencode(".jpg", frame)
+            # if ok:
+            #     await websocket.send_bytes(encoded.tobytes())
     
     except WebSocketDisconnect:
         print("Camera client disconnected")
