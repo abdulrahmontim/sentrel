@@ -9,3 +9,5 @@ def ignore_the_real_settings(monkeypatch):
     monkeypatch.setitem(Settings.model_config, "env_file", None)
     monkeypatch.delenv("SMOOTH_PLAYBACK", raising=False)
     monkeypatch.delenv("smooth_playback", raising=False)
+    monkeypatch.delenv("TELEGRAM_BOT_TOKEN", raising=False)
+    monkeypatch.delenv("TELEGRAM_CHAT_ID", raising=False)
