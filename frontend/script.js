@@ -1,5 +1,5 @@
 const WS_URL = "ws://localhost:8000/stream/ws";
-const CONFIG_URL = "http://localhost:8000/stream/config";
+const CONFIG_URL = `${API_URL}/stream/config`;
 const MAX_FPS = 30;
 
 // The video plays slightly late, so results are back before a picture is shown.
@@ -13,6 +13,7 @@ const overlay = document.getElementById("overlay");
 const overlayCtx = overlay.getContext("2d");
 const startBtn = document.getElementById("start-btn");
 const stopBtn = document.getElementById("stop-btn");
+const showBoxes = document.getElementById("show-boxes");
 
 let ws = null;
 let stream = null;
@@ -20,6 +21,8 @@ let timer = null;
 let lastSentAt = 0;
 let lastSentTime = 0;
 let smoothness = 1;
+let smoothnessPicked = false;
+let running = false;
 let captureId = null;
 let playId = null;
 let frames = [];
@@ -53,6 +56,9 @@ function clearOverlay() {
 function drawResult(picture, detections) {
     clearOverlay();
     overlayCtx.drawImage(picture, 0, 0, canvas.width, canvas.height);
+    if (!showBoxes.checked) {
+        return;
+    }
 
     overlayCtx.lineWidth = 2;
     overlayCtx.font = "600 13px system-ui, sans-serif";
@@ -89,7 +95,7 @@ function captureFrame() {
     picture.height = canvas.height;
     picture.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
     frames.push({ time: performance.now(), canvas: picture });
-    if (smoothness === 0 && frames.length > 1) {
+    while (smoothness === 0 && frames.length > 1) {
         spareCanvases.push(frames.shift().canvas); // only the newest is needed
     }
     captureId = video.requestVideoFrameCallback(captureFrame);
@@ -106,6 +112,38 @@ function playFrame() {
         drawResult(frame.canvas, detectionsAt(frame.time));
     }
     playId = requestAnimationFrame(playFrame);
+}
+
+function startPlaying() {
+    resetTracks();
+    delay = MIN_DELAY_MS * smoothness;
+    playId = requestAnimationFrame(playFrame);
+}
+
+function stopPlaying() {
+    cancelAnimationFrame(playId);
+    playId = null;
+    clearOverlay();
+}
+
+function updatePlayback() {
+    const shouldPlay = running && smoothness > 0;
+    if (shouldPlay && playId === null) {
+        startPlaying();
+    } else if (!shouldPlay && playId !== null) {
+        stopPlaying();
+    }
+}
+
+function setSmoothness(value) {
+    smoothness = value;
+    showSmoothness(value);
+    updatePlayback();
+}
+
+function pickSmoothness() {
+    smoothnessPicked = true;
+    setSmoothness(Number(smoothnessSlider.value));
 }
 
 function updateDelay(roundTrip) {
@@ -141,27 +179,62 @@ async function loadConfig() {
         if (!response.ok) {
             throw new Error(`the server answered ${response.status}`);
         }
-        smoothness = (await response.json()).smoothness;
+        const config = await response.json();
+        if (!smoothnessPicked) {
+            setSmoothness(config.smoothness);
+        }
     } catch (err) {
-        console.warn(`Could not load the settings, using smooth playback: ${err}`);
-        smoothness = 1;
+        console.warn(`Could not load the settings: ${err}`);
+        addLog(`Settings could not be loaded, using smoothness ${smoothness.toFixed(2)}`);
     }
 }
 
-function showAlert({ message, image }) {
-    const text = document.createElement("p");
-    text.textContent = message;
+function connect() {
+    const socket = new WebSocket(WS_URL);
+    let connected = false;
+    ws = socket;
 
-    const picture = document.createElement("img");
-    picture.src = `http://localhost:8000${image}`;
-    picture.width = 240;
-    picture.height = 180;
+    socket.onopen = () => {
+        connected = true;
+        sendFrame();
+        showStatus("live");
+        addLog("Backend connected");
+    };
+    socket.onmessage = handleReply;
+    socket.onclose = () => {
+        if (ws !== socket) {
+            return;
+        }
+        resetTracks();
+        if (smoothness === 0) {
+            clearOverlay();
+        }
+        showStatus("disconnected");
+        const problem = connected ? "Backend disconnected" : "Could not reach the backend";
+        addLog(`${problem}. Stop and start the camera to try again.`);
+    };
+}
 
-    document.getElementById("alerts").prepend(text, picture);
+function handleReply(event) {
+    const { detections, alerts = [] } = JSON.parse(event.data);
+
+    if (smoothness > 0) {
+        addDetections(lastSentTime, detections);
+        updateDelay(performance.now() - lastSentAt);
+    } else {
+        drawResult(canvas, detections);
+    }
+
+    const elapsed = performance.now() - lastSentAt;
+    timer = setTimeout(sendFrame, Math.max(0, 1000 / MAX_FPS - elapsed));
+
+    alerts.forEach(showAlert);
 }
 
 async function startStreaming() {
     startBtn.disabled = true;
+    showStatus("connecting");
+    showCameraMessage("Waiting for the camera");
 
     try {
         stream = await navigator.mediaDevices.getUserMedia({
@@ -170,7 +243,9 @@ async function startStreaming() {
         });
     } catch (err) {
         console.error(`Could not open the camera: ${err}`);
-        alert("Could not access the camera. Check permissions");
+        showStatus("off");
+        showCameraMessage("Could not access the camera. Check permissions, then press Start again.");
+        addLog("Camera access denied or unavailable");
         startBtn.disabled = false;
         return;
     }
@@ -179,41 +254,29 @@ async function startStreaming() {
 
     video.srcObject = stream;
     frames = [];
-    delay = MIN_DELAY_MS * smoothness;
-    resetTracks();
+    running = true;
     captureId = video.requestVideoFrameCallback(captureFrame);
-    if (smoothness > 0) {
-        playId = requestAnimationFrame(playFrame);
-    }
+    updatePlayback();
+    connect();
 
-    ws = new WebSocket(WS_URL);
-    ws.onopen = sendFrame;
-    ws.onmessage = (event) => {
-        const { detections, alerts = [] } = JSON.parse(event.data);
-        alerts.forEach(showAlert);
-
-        if (smoothness > 0) {
-            addDetections(lastSentTime, detections);
-            updateDelay(performance.now() - lastSentAt);
-        } else {
-            drawResult(canvas, detections);
-        }
-
-        const elapsed = performance.now() - lastSentAt;
-        timer = setTimeout(sendFrame, Math.max(0, 1000 / MAX_FPS - elapsed));
-    };
-
+    showCameraMessage("");
+    addLog("Camera started");
     stopBtn.disabled = false;
 }
 
 function stopStreaming() {
+    running = false;
+    updatePlayback();
     video.cancelVideoFrameCallback(captureId);
-    cancelAnimationFrame(playId);
     clearTimeout(timer);
     stream?.getTracks().forEach(track => track.stop());
     video.srcObject = null;
     ws?.close();
+    ws = null;
     clearOverlay();
+    showStatus("off");
+    showCameraMessage("The camera is off. Press Start to begin.");
+    addLog("Camera stopped");
 
     startBtn.disabled = false;
     stopBtn.disabled = true;
@@ -221,3 +284,6 @@ function stopStreaming() {
 
 startBtn.addEventListener("click", startStreaming);
 stopBtn.addEventListener("click", stopStreaming);
+smoothnessSlider.addEventListener("input", pickSmoothness);
+
+loadConfig();
