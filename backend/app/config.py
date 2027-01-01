@@ -10,3 +10,5 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=ENV_FILE, extra="ignore")
 
     smooth_playback: float = Field(default=1, ge=0, le=1)
+    telegram_bot_token: str = ""
+    telegram_chat_id: str = ""
