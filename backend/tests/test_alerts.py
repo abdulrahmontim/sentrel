@@ -49,5 +49,7 @@ def test_save_snapshot_writes_a_readable_jpeg(tmp_path, monkeypatch):
     path = save_snapshot(frame, "person", datetime(2026, 1, 2, 3, 4, 5))
 
     assert path == tmp_path / "2026-01-02_03-04-05_person.jpg"
-    assert path.read_bytes().startswith(b"\xff\xd8")  # every JPEG starts with these bytes
+    assert path.read_bytes().startswith(
+        b"\xff\xd8"
+    )  # every JPEG starts with these bytes
     assert cv2.imread(str(path)).shape == (48, 64, 3)

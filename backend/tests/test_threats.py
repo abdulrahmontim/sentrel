@@ -3,7 +3,9 @@ from app.threats import ThreatDetector
 
 def seen(*labels):
     """Build a detections list like the one detect() returns."""
-    return [{"label": label, "confidence": 0.9, "box": [0, 0, 10, 10]} for label in labels]
+    return [
+        {"label": label, "confidence": 0.9, "box": [0, 0, 10, 10]} for label in labels
+    ]
 
 
 def make_detector():
@@ -103,7 +105,11 @@ def test_person_is_reported_first():
     detector.update(seen("dog", "car", "person"), now=0)
     detector.update(seen("dog", "car", "person"), now=1)
 
-    assert detector.update(seen("dog", "car", "person"), now=2) == ["person", "vehicle", "animal"]
+    assert detector.update(seen("dog", "car", "person"), now=2) == [
+        "person",
+        "vehicle",
+        "animal",
+    ]
 
 
 def test_car_then_truck_counts_as_one_vehicle():

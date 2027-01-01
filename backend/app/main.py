@@ -1,8 +1,9 @@
 from fastapi import FastAPI
-from app.routes import stream
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+
 from app.alerts import SNAPSHOT_DIR
+from app.routes import stream
 
 app = FastAPI(title="Sentrel Backend")
 
