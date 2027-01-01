@@ -2,6 +2,7 @@ import httpx
 import pytest
 
 from app import telegram
+from app.telegram import SendResult, Status
 
 
 @pytest.fixture
@@ -24,28 +25,28 @@ def test_sends_the_message_and_photo(photo, monkeypatch):
 
     monkeypatch.setattr(telegram.httpx, "post", fake_post)
 
-    assert telegram.send_telegram("Person detected", photo) is True
+    assert telegram.send_telegram("Person detected", photo) == SendResult(Status.SENT)
     assert sent["url"] == "https://api.telegram.org/botfake-token/sendPhoto"
     assert sent["data"] == {"chat_id": "42", "caption": "Person detected"}
     assert sent["files"]["photo"] == ("person.jpg", b"fake photo", "image/jpeg")
 
 
-def test_returns_false_when_telegram_rejects_the_token(photo, monkeypatch):
+def test_does_not_retry_a_rejected_token(photo, monkeypatch):
     def fake_post(url, **kwargs):
         return httpx.Response(401)
 
     monkeypatch.setattr(telegram.httpx, "post", fake_post)
 
-    assert telegram.send_telegram("Person detected", photo) is False
+    assert telegram.send_telegram("Person detected", photo) == SendResult(Status.FAILED)
 
 
-def test_returns_false_without_internet_and_hides_the_token(photo, monkeypatch, capsys):
+def test_retries_without_internet_and_hides_the_token(photo, monkeypatch, capsys):
     def fake_post(url, **kwargs):
         raise httpx.ConnectError(f"could not reach {url}")
 
     monkeypatch.setattr(telegram.httpx, "post", fake_post)
 
-    assert telegram.send_telegram("Person detected", photo) is False
+    assert telegram.send_telegram("Person detected", photo) == SendResult(Status.RETRY)
     assert "fake-token" not in capsys.readouterr().out
 
 
@@ -57,4 +58,24 @@ def test_sends_nothing_when_a_setting_is_empty(photo, monkeypatch, setting):
     monkeypatch.setenv(setting, "")
     monkeypatch.setattr(telegram.httpx, "post", fake_post)
 
-    assert telegram.send_telegram("Person detected", photo) is False
+    assert telegram.send_telegram("Person detected", photo) == SendResult(Status.FAILED)
+
+
+def test_waits_as_long_as_telegram_asks():
+    res = httpx.Response(429, json={"parameters": {"retry_after": 7}})
+
+    assert telegram.read_result(res) == SendResult(Status.RETRY, 7)
+
+
+@pytest.mark.parametrize("code", [500, 502, 503])
+def test_retries_when_telegram_has_a_problem(code):
+    # Error pages from a broken server are often HTML, not JSON.
+    res = httpx.Response(code, text="<html>Bad Gateway</html>")
+
+    assert telegram.read_result(res) == SendResult(Status.RETRY)
+
+
+def test_does_not_retry_a_missing_photo(photo):
+    photo.unlink()
+
+    assert telegram.send_telegram("Person detected", photo) == SendResult(Status.FAILED)
