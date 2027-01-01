@@ -1,21 +1,380 @@
+:root {
+    color-scheme: dark;
+    --page: #0f1416;
+    --surface: #171e21;
+    --line: #2c373c;
+    --control-line: #6b7a81;
+    --text: #e4e9ea;
+    --muted: #a0adb2;
+    --bright: #ffffff;
+    --dull: #7f8d93;
+    --accent: #8fc7c0;
+    --green: #6cc08b;
+    --amber: #dcae55;
+    --red: #e88573;
+    --gap: 12px;
+    --log-font: 13px/1.5 ui-monospace, Consolas, monospace;
+}
 
+* {
+    box-sizing: border-box;
+}
+
+body,
+h1,
+h2,
+p,
+ul,
+ol {
+    margin: 0;
+    padding: 0;
+}
+
+ul,
+ol {
+    list-style: none;
+}
+
+body {
+    display: flex;
+    flex-direction: column;
+    background: var(--page);
+    color: var(--text);
+    font: 14px/1.45 system-ui, sans-serif;
+}
+
+h1 {
+    font-size: 20px;
+    font-weight: 650;
+}
+
+h2 {
+    font-size: 14px;
+    font-weight: 600;
+}
+
+:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.config {
+    order: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    padding: 16px;
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+}
+
+.setting {
+    display: grid;
+    gap: 8px;
+}
+
+.setting-name {
+    display: flex;
+    justify-content: space-between;
+}
+
+.setting output {
+    font-variant-numeric: tabular-nums;
+}
+
+.setting p {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.setting input {
+    margin: 0;
+    accent-color: var(--accent);
+}
+
+.setting input[type="range"] {
+    width: 100%;
+}
+
+.toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--gap);
+    padding: var(--gap);
+}
+
+.panel {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+}
+
+.panel header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    min-height: 44px;
+    padding: 6px 12px;
+    border-bottom: 1px solid var(--line);
+}
+
+.scroller {
+    flex: 1;
+    min-height: 0;
+    max-height: 60vh;
+    overflow-y: auto;
+}
+
+.scroller:focus-visible {
+    outline-offset: -2px;
+}
+
+.empty {
+    max-width: 44ch;
+    padding: 12px;
+    color: var(--muted);
+}
+
+:not(:empty) + .empty {
+    display: none;
+}
+
+#camera-status {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--muted);
+}
+
+#camera-status::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: currentColor;
+}
+
+#camera-status[data-state="connecting"] {
+    color: var(--amber);
+}
+
+#camera-status[data-state="live"] {
+    color: var(--green);
+}
+
+#camera-status[data-state="disconnected"] {
+    color: var(--red);
+}
+
+.buttons {
+    display: flex;
+    gap: 8px;
+    margin-left: auto;
+}
+
+button {
+    padding: 5px 14px;
+    border: 1px solid var(--control-line);
+    border-radius: 4px;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    cursor: pointer;
+}
+
+button:hover:enabled {
+    border-color: var(--text);
+}
+
+button:disabled {
+    border-color: var(--line);
+    color: var(--control-line);
+    cursor: default;
+}
+
+#start-btn:enabled {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--page);
+}
+
+.stage {
+    display: grid;
+    place-items: center;
+}
 
 .viewer {
     position: relative;
-    max-width: 960px;
-}
-
-.viewer video {
-    display: block;
-    width: 100%;
-    height: auto;
+    width: min(100%, 80vh * 4 / 3);
     aspect-ratio: 4 / 3;
-    background: #111;
+    background: #080b0c;
 }
 
+.viewer video,
 .viewer canvas {
     position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
+}
+
+#camera-message {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-content: center;
+    padding: 16px;
+    color: var(--muted);
+    text-align: center;
+}
+
+#camera-message[hidden] {
+    display: none;
+}
+
+#alert-count {
+    margin-left: auto;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+#alerts:not(:empty) {
+    display: grid;
+    gap: 12px;
+    padding: 10px;
+}
+
+#alerts li {
+    display: grid;
+    grid-template: "picture title" auto "picture when" 1fr / minmax(104px, 40%) minmax(0, 1fr);
+    column-gap: 10px;
+    padding: 10px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    background: var(--page);
+    font: var(--log-font);
+    overflow-wrap: anywhere;
+}
+
+#alerts .title {
+    grid-area: title;
+    color: var(--bright);
+    font-weight: 600;
+}
+
+#alerts .time {
+    margin-left: auto;
+}
+
+#alerts .when {
+    grid-area: when;
+    display: flex;
+    flex-wrap: wrap;
+    align-content: start;
+    column-gap: 12px;
+    color: var(--dull);
+}
+
+#alerts a,
+#alerts img {
+    display: block;
+}
+
+#alerts a {
+    grid-area: picture;
+    align-self: start;
+}
+
+#alerts img {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    background: var(--page);
+    color: var(--muted);
+    font-size: 12px;
+}
+
+#log-lines {
+    font: var(--log-font);
+}
+
+#log-lines:not(:empty) {
+    padding: 8px 12px;
+}
+
+#log-lines li {
+    padding: 2px 0 2px 10ch;
+    text-indent: -10ch;
+    overflow-wrap: anywhere;
+}
+
+#log-lines time {
+    margin-right: 1ch;
+    color: var(--muted);
+}
+
+@media (min-width: 900px) and (min-height: 480px) {
+    body {
+        display: grid;
+        grid-template-columns: 180px minmax(0, 1fr);
+        height: 100vh;
+        overflow: hidden;
+    }
+
+    .config {
+        order: 0;
+        overflow-y: auto;
+        border-top: 0;
+        border-right: 1px solid var(--line);
+    }
+
+    main {
+        grid-template: "live alerts" minmax(0, 1fr) "log alerts" clamp(140px, 28vh, 300px) / minmax(0, 1fr) clamp(250px, 21vw, 320px);
+        min-height: 0;
+    }
+
+    .live {
+        grid-area: live;
+    }
+
+    .alert-panel {
+        grid-area: alerts;
+    }
+
+    .log-panel {
+        grid-area: log;
+    }
+
+    #alerts li {
+        grid-template: "picture" "title" "when" / minmax(0, 1fr);
+    }
+
+    #alerts a {
+        margin-bottom: 8px;
+    }
+
+    .scroller {
+        max-height: none;
+    }
+
+    .stage {
+        flex: 1;
+        min-height: 0;
+        container-type: size;
+    }
+
+    .viewer {
+        width: min(100cqw, 100cqh * 4 / 3);
+    }
 }

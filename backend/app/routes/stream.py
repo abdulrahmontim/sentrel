@@ -31,7 +31,7 @@ async def camera_ws(websocket: WebSocket):
             jpeg_bytes = await websocket.receive_bytes()
             
             np_arr = np.frombuffer(jpeg_bytes, np.uint8)
-            frame = cv2.imdecode(np_arr, cv2.IMREAD_COLOR)
+            frame = cv2.imdecode(np_arr, cv2.IMREAD_COLOR) if jpeg_bytes else None
             
             if frame is None:
                 await websocket.send_json({"detections": [], "alerts": []})

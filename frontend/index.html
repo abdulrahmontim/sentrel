@@ -4,25 +4,79 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Camera Stream</title>
+    <title>Sentrel</title>
     <link rel="stylesheet" href="./style.css">
 </head>
 
 <body>
-    <div>
-        <button id="start-btn">Start Camera</button>
-        <button id="stop-btn" disabled>Stop Camera</button>
-    </div>
+    <aside class="config" aria-labelledby="config-title">
+        <h1>Sentrel</h1>
+        <h2 id="config-title">Config</h2>
 
-    <div class="viewer">
-        <video id="webcam" width="640" height="480" autoplay playsinline></video>
-        <canvas id="overlay" width="640" height="480"></canvas>
-    </div>
+        <div class="setting">
+            <div class="setting-name">
+                <label for="smoothness">Smoothness</label>
+                <output id="smoothness-value" for="smoothness">1.00</output>
+            </div>
+            <input id="smoothness" type="range" min="0" max="1" step="0.05" value="1" autocomplete="off"
+                aria-describedby="smoothness-help">
+            <p id="smoothness-help">Higher is smoother but further behind. 0 shows each result as soon as it arrives.
+                Applies to this page only and resets when you reload.</p>
+        </div>
 
-    <div id="alerts"></div>
+        <div class="setting">
+            <label class="toggle">
+                <input id="show-boxes" type="checkbox" checked>
+                Show boxes
+            </label>
+        </div>
+    </aside>
+
+    <main>
+        <section class="panel live" aria-labelledby="live-title">
+            <header>
+                <h2 id="live-title">Live cam</h2>
+                <p id="camera-status" data-state="off">Off</p>
+                <div class="buttons">
+                    <button id="start-btn" aria-label="Start camera">Start</button>
+                    <button id="stop-btn" aria-label="Stop camera" disabled>Stop</button>
+                </div>
+            </header>
+            <div class="stage">
+                <div class="viewer">
+                    <video id="webcam" autoplay playsinline></video>
+                    <canvas id="overlay" width="640" height="480"></canvas>
+                    <p id="camera-message">The camera is off. Press Start to begin.</p>
+                </div>
+            </div>
+        </section>
+
+        <section class="panel alert-panel" aria-labelledby="alerts-title">
+            <header>
+                <h2 id="alerts-title">Alerts</h2>
+                <p id="alert-count">0</p>
+            </header>
+            <div class="scroller">
+                <ul id="alerts"></ul>
+                <p class="empty">No alerts yet. When a person, vehicle, bag or animal stays in view, its picture
+                    appears here.</p>
+            </div>
+        </section>
+
+        <section class="panel log-panel" aria-labelledby="log-title">
+            <header>
+                <h2 id="log-title">Activity log</h2>
+            </header>
+            <div class="scroller" role="log" aria-labelledby="log-title" tabindex="0">
+                <ul id="log-lines"></ul>
+                <p class="empty">Nothing has happened yet.</p>
+            </div>
+        </section>
+    </main>
 
     <canvas id="capture-canvas" width="640" height="480" hidden></canvas>
     <script src="./tracks.js"></script>
+    <script src="./ui.js"></script>
     <script src="./script.js"></script>
 </body>
 
