@@ -51,7 +51,7 @@ def test_timer_starts_again_after_being_forgotten():
     detector = make_detector()
 
     detector.update(seen("person"), now=0)
-    detector.update(seen(), now=1.5)
+    detector.update(seen(), now=1.5)  # gone for more than 1 second: forgotten
 
     assert detector.update(seen("person"), now=10) == []
     assert detector.update(seen("person"), now=11) == []
@@ -72,6 +72,7 @@ def test_timer_starts_again_when_no_frames_arrived_during_the_gap():
     detector = make_detector()
 
     detector.update(seen("person"), now=0)
+    # The camera pauses, so update() is not called again until much later.
 
     assert detector.update(seen("person"), now=100) == []
 

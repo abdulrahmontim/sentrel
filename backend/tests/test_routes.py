@@ -21,10 +21,12 @@ def camera(monkeypatch, tmp_path):
     """
     camera = SimpleNamespace(detections=[], now=0)
 
+    # Importing the real app.detection loads YOLO, so put a stand-in there first.
     fake_detection = SimpleNamespace(detect=lambda frame: camera.detections)
     monkeypatch.setitem(sys.modules, "app.detection", fake_detection)
     monkeypatch.setattr(alerts, "SNAPSHOT_DIR", tmp_path)
 
+    # Reloading gives each test a new AlertManager and serves this test's folder.
     import app.main
     import app.routes.stream
 
