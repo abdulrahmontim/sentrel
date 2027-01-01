@@ -71,20 +71,24 @@ function createSnapshotLink(image) {
     return link;
 }
 
+function createWhen(date, time) {
+    const when = document.createElement("div");
+    when.className = "when";
+    when.append(createLine("date", date), createLine("time", time));
+    return when;
+}
+
 function showAlertCount() {
     alertCount.textContent = alertTotal > MAX_ALERTS
         ? `Latest ${MAX_ALERTS} of ${alertTotal}`
         : alertTotal;
 }
 
-function createAlertText(title, date, time) {
-    const text = document.createElement("div");
-    for (const line of [title, date, time]) {
-        const row = document.createElement("p");
-        row.textContent = line;
-        text.append(row);
-    }
-    return text;
+function createLine(className, text) {
+    const line = document.createElement("p");
+    line.className = className;
+    line.textContent = text;
+    return line;
 }
 
 function showAlert({ message, image }) {
@@ -92,7 +96,11 @@ function showAlert({ message, image }) {
     const [date, time = currentTime()] = when.split(" ");
 
     const row = document.createElement("li");
-    row.append(createSnapshotLink(image), createAlertText(title, date, time));
+    row.append(
+        createSnapshotLink(image),
+        createLine("title", title),
+        createWhen(date, time)
+    );
     addToTop(alertList, row, MAX_ALERTS);
 
     alertTotal += 1;
