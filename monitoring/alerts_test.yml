@@ -1,0 +1,117 @@
+rule_files:
+  - alerts.yml
+
+evaluation_interval: 15s
+
+tests:
+  - name: a picture every 15 seconds is fine
+    interval: 15s
+    input_series:
+      - series: sentrel_last_picture_timestamp_seconds{job="sentrel", instance="pc"}
+        values: 1+15x40
+      - series: process_start_time_seconds{job="sentrel", instance="pc"}
+        values: 0x40
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: CameraQuiet
+
+  - name: pictures stop after the first one
+    interval: 15s
+    input_series:
+      - series: sentrel_last_picture_timestamp_seconds{job="sentrel", instance="pc"}
+        values: 30x40
+      - series: process_start_time_seconds{job="sentrel", instance="pc"}
+        values: 0x40
+    alert_rule_test:
+      - eval_time: 90s
+        alertname: CameraQuiet
+      - eval_time: 105s
+        alertname: CameraQuiet
+        exp_alerts:
+          - exp_labels: {severity: critical, job: sentrel, instance: pc}
+            exp_annotations:
+              summary: The camera has stopped sending pictures
+              description: No picture for 1m 15s.
+
+  - name: a restart gets two minutes to receive its first picture
+    interval: 15s
+    input_series:
+      - series: sentrel_last_picture_timestamp_seconds{job="sentrel", instance="pc"}
+        values: 0x40
+      - series: process_start_time_seconds{job="sentrel", instance="pc"}
+        values: 0x40
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: CameraQuiet
+      - eval_time: 135s
+        alertname: CameraQuiet
+        exp_alerts:
+          - exp_labels: {severity: critical, job: sentrel, instance: pc}
+            exp_annotations:
+              summary: The camera has stopped sending pictures
+              description: No picture for 2m 15s.
+
+  - name: the backend is down for a minute
+    interval: 15s
+    input_series:
+      - series: up{job="sentrel", instance="pc"}
+        values: 1x3 0x20
+    alert_rule_test:
+      - eval_time: 105s
+        alertname: BackendDown
+      - eval_time: 2m
+        alertname: BackendDown
+        exp_alerts:
+          - exp_labels: {severity: critical, job: sentrel, instance: pc}
+            exp_annotations:
+              summary: The Sentrel backend is down
+              description: Prometheus has not been able to reach it for a minute.
+
+  - name: one failed send
+    interval: 15s
+    input_series:
+      - series: sentrel_telegram_tries_total{job="sentrel", instance="pc", status="failed"}
+        values: 0x8 1x80
+      - series: sentrel_telegram_tries_total{job="sentrel", instance="pc", status="sent"}
+        values: 0+1x88
+      - series: sentrel_telegram_tries_total{job="sentrel", instance="pc", status="retry"}
+        values: 0x88
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: TelegramFailing
+      - eval_time: 5m
+        alertname: TelegramFailing
+        exp_alerts:
+          - exp_labels: {severity: warning, job: sentrel, instance: pc, status: failed}
+            exp_annotations:
+              summary: Alerts are not reaching Telegram
+              description: Tries in the last 10 minutes are ending in "failed".
+      - eval_time: 15m
+        alertname: TelegramFailing
+
+  - name: Telegram cannot be reached
+    interval: 15s
+    input_series:
+      - series: sentrel_telegram_tries_total{job="sentrel", instance="pc", status="retry"}
+        values: 0+1x40
+      - series: sentrel_telegram_tries_total{job="sentrel", instance="pc", status="sent"}
+        values: 0x40
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: TelegramFailing
+        exp_alerts:
+          - exp_labels: {severity: warning, job: sentrel, instance: pc, status: retry}
+            exp_annotations:
+              summary: Alerts are not reaching Telegram
+              description: Tries in the last 10 minutes are ending in "retry".
+
+  - name: retries that get through in the end are fine
+    interval: 15s
+    input_series:
+      - series: sentrel_telegram_tries_total{job="sentrel", instance="pc", status="retry"}
+        values: 0+1x40
+      - series: sentrel_telegram_tries_total{job="sentrel", instance="pc", status="sent"}
+        values: 0x8 1x32
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: TelegramFailing

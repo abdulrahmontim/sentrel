@@ -1,0 +1,35 @@
+groups:
+  - name: sentrel
+    rules:
+      - alert: CameraQuiet
+        expr: >-
+          time() - (sentrel_last_picture_timestamp_seconds > 0) > 60
+          or
+          time() - (process_start_time_seconds and sentrel_last_picture_timestamp_seconds == 0) > 120
+        labels:
+          severity: critical
+        annotations:
+          summary: The camera has stopped sending pictures
+          description: No picture for {{ $value | humanizeDuration }}.
+
+      - alert: BackendDown
+        expr: up{job="sentrel"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: The Sentrel backend is down
+          description: Prometheus has not been able to reach it for a minute.
+
+      - alert: TelegramFailing
+        expr: >-
+          increase(sentrel_telegram_tries_total{status="failed"}[10m]) > 0
+          or
+          increase(sentrel_telegram_tries_total{status="retry"}[10m]) > 2
+          unless ignoring(status)
+          increase(sentrel_telegram_tries_total{status="sent"}[10m]) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: Alerts are not reaching Telegram
+          description: Tries in the last 10 minutes are ending in "{{ $labels.status }}".
