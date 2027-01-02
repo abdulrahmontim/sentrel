@@ -4,6 +4,7 @@ from collections import deque
 from dataclasses import dataclass
 from pathlib import Path
 
+from app.metrics import TELEGRAM_TRIES
 from app.telegram import Status, send_telegram
 
 
@@ -54,6 +55,8 @@ class Outbox:
                 continue
 
             result = await asyncio.to_thread(self.send, alert.message, alert.photo)
+
+            TELEGRAM_TRIES.labels(result.status.value).inc()
 
             if result.status is not Status.RETRY:
                 attempt = 0
