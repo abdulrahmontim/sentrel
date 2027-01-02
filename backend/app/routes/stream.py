@@ -9,11 +9,13 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from app.alerts import AlertManager, save_snapshot
 from app.config import Settings
 from app.detection import detect
+from app.metrics import ALERTS_WAITING, DETECTION_TIME, LAST_PICTURE
 from app.outbox import Outbox
 from app.threats import ThreatDetector
 
 alerts = AlertManager()
 outbox = Outbox()
+ALERTS_WAITING.set_function(lambda: len(outbox.queue))
 
 router = APIRouter(prefix="/stream", tags=["Stream"])
 
@@ -43,7 +45,9 @@ async def camera_ws(websocket: WebSocket):
                 await websocket.send_json({"detections": [], "alerts": []})
                 continue
 
-            detections = await asyncio.to_thread(detect, frame)
+            LAST_PICTURE.set_to_current_time()
+            with DETECTION_TIME.time():
+                detections = await asyncio.to_thread(detect, frame)
 
             now = time.monotonic()
             date_now = datetime.now()

@@ -1,6 +1,7 @@
 import importlib
 import sys
 import threading
+import time
 from types import SimpleNamespace
 
 import cv2
@@ -167,3 +168,26 @@ def test_alert_is_sent_by_the_worker(camera):
         assert arrived.wait(timeout=5)
 
     assert sent == [(replies[2]["alerts"][0]["message"], True)]
+
+
+def read_metric(camera, name):
+    response = camera.client.get("/metrics/")
+    assert response.status_code == 200
+    for line in response.text.splitlines():
+        if line.startswith(f"{name} "):
+            return float(line.split()[1])
+    raise AssertionError(f"{name} is not in /metrics")
+
+
+def test_metrics_record_each_picture(camera):
+    # Metrics are shared by every test, so compare with the values from before.
+    started_at = time.time()
+    count_before = read_metric(camera, "sentrel_detection_seconds_count")
+
+    with camera.client.websocket_connect("/stream/ws") as ws:
+        send_frame(camera, ws, now=0)
+
+    count_after = read_metric(camera, "sentrel_detection_seconds_count")
+    assert count_after == count_before + 1
+    assert read_metric(camera, "sentrel_last_picture_timestamp_seconds") >= started_at
+    assert read_metric(camera, "sentrel_waiting_alerts") == 0
