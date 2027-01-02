@@ -84,6 +84,26 @@ These go in `backend/.env`:
 
 Each type alerts at most once every 30 seconds. Change the groups in [`threats.py`](backend/app/threats.py).
 
+### Monitoring
+
+Sentrel reports how it is doing at `/metrics`, and [Prometheus](https://prometheus.io/download/) can watch it for you. Unpack Prometheus, then run this from its folder, with the path to your copy of Sentrel:
+
+```bash
+./prometheus --config.file="$HOME/sentrel/monitoring/prometheus.yml" --web.listen-address=127.0.0.1:9090
+```
+
+Open <http://localhost:9090/alerts> to see the alerts:
+
+| Alert | When it fires |
+|---|---|
+| `CameraQuiet` | No picture for over a minute, or none within 2 minutes of the backend starting |
+| `BackendDown` | The backend can't be reached for a minute |
+| `TelegramFailing` | In the last 10 minutes, Telegram refused an alert, or kept being unreachable |
+
+They only show on that page for now. `CameraQuiet` expects the camera to be always on, and `TelegramFailing` also fires if you leave Telegram turned off.
+
+After changing the rules in [`alerts.yml`](monitoring/alerts.yml), test them from the `monitoring` folder with `promtool test rules alerts_test.yml`. `promtool` comes with Prometheus.
+
 ### How it works
 
 ```

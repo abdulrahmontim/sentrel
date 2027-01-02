@@ -191,3 +191,11 @@ def test_metrics_record_each_picture(camera):
     assert count_after == count_before + 1
     assert read_metric(camera, "sentrel_last_picture_timestamp_seconds") >= started_at
     assert read_metric(camera, "sentrel_waiting_alerts") == 0
+
+
+@pytest.mark.parametrize("status", ["sent", "retry", "failed"])
+def test_metrics_list_every_telegram_status_from_the_start(camera, status):
+    # Prometheus misses the first failure if the count does not start at zero.
+    assert (
+        read_metric(camera, f'sentrel_telegram_tries_total{{status="{status}"}}') >= 0
+    )
