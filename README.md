@@ -96,11 +96,11 @@ The browser sends one picture at a time and waits for the result before sending 
 
 - **There is no login yet.** Keep Sentrel on your own computer, because anyone who can reach the backend can open the snapshots.
 - Snapshots are saved in `backend/snapshots` and are never deleted automatically.
-- If Telegram can't be reached, that alert isn't sent again. Its photo is still saved.
+- If Telegram can't be reached, Sentrel keeps trying for up to an hour. Up to 20 alerts wait in memory, so restarting Sentrel loses them, but their photos are still saved.
 
 ### Roadmap
 
-- [ ] Send failed alerts again
+- [x] Send failed alerts again
 - [ ] Login
 - [ ] ESP32 camera in place of the webcam
 

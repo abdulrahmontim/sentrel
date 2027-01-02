@@ -1,5 +1,6 @@
 import importlib
 import sys
+import threading
 from types import SimpleNamespace
 
 import cv2
@@ -8,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import alerts
+from app.telegram import SendResult, Status
 
 PERSON = {"label": "person", "confidence": 0.9, "box": [1, 2, 30, 40]}
 DOG = {"label": "dog", "confidence": 0.8, "box": [5, 6, 20, 25]}
@@ -35,6 +37,7 @@ def camera(monkeypatch, tmp_path):
     monkeypatch.setattr(stream, "time", SimpleNamespace(monotonic=lambda: camera.now))
 
     camera.client = TestClient(main.app)
+    camera.outbox = stream.outbox
     return camera
 
 
@@ -144,3 +147,23 @@ def test_reconnecting_does_not_repeat_a_recent_alert(camera):
         send_frame(camera, ws, now=3)
         send_frame(camera, ws, now=4)
         assert send_frame(camera, ws, now=5)["alerts"] == []
+
+
+def test_alert_is_sent_by_the_worker(camera):
+    camera.detections = [PERSON]
+    sent = []
+    arrived = threading.Event()
+
+    def fake_send(message, photo):
+        sent.append((message, photo.exists()))
+        arrived.set()
+        return SendResult(Status.SENT)
+
+    camera.outbox.send = fake_send
+
+    # Entering the client runs the app's startup, which starts the worker.
+    with camera.client, camera.client.websocket_connect("/stream/ws") as ws:
+        replies = [send_frame(camera, ws, now=second) for second in range(3)]
+        assert arrived.wait(timeout=5)
+
+    assert sent == [(replies[2]["alerts"][0]["message"], True)]

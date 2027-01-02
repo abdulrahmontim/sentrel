@@ -9,11 +9,11 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from app.alerts import AlertManager, save_snapshot
 from app.config import Settings
 from app.detection import detect
-from app.telegram import send_telegram
+from app.outbox import Outbox
 from app.threats import ThreatDetector
 
 alerts = AlertManager()
-background_tasks: set[asyncio.Task] = set()
+outbox = Outbox()
 
 router = APIRouter(prefix="/stream", tags=["Stream"])
 
@@ -55,11 +55,7 @@ async def camera_ws(websocket: WebSocket):
                 if alerts.trigger(label, message, now):
                     path = save_snapshot(frame, label, date_now)
 
-                    task = asyncio.create_task(
-                        asyncio.to_thread(send_telegram, message, path)
-                    )
-                    background_tasks.add(task)
-                    task.add_done_callback(background_tasks.discard)
+                    outbox.add(message, path)
 
                     new_alerts.append(
                         {"message": message, "image": f"/snapshots/{path.name}"}
